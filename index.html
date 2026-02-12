@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Measurement Converter Slider</title>
+<style>
+  body {
+    font-family: sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    gap: 20px;
+    background: #f4f4f4;
+  }
+  .container {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    width: 360px;
+    text-align: center;
+  }
+  input[type="number"], select {
+    padding: 5px;
+    width: 100px;
+    margin: 5px;
+  }
+  input[type="range"] {
+    width: 100%;
+  }
+  .value-display {
+    font-weight: bold;
+    margin: 10px 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h3>Measurement Converter Slider</h3>
+  <div>
+    <label>Start:</label>
+    <input type="number" id="startValue" value="0">
+    <label>End:</label>
+    <input type="number" id="endValue" value="200">
+  </div>
+  <div>
+    <label>Unit:</label>
+    <select id="sharedUnit">
+      <option value="m">m</option>
+      <option value="cm" selected>cm</option>
+      <option value="mm">mm</option>
+      <option value="in">in</option>
+      <option value="ft">ft</option>
+      <!-- Removed ft+in from top selector -->
+    </select>
+  </div>
+  <input type="range" id="slider" min="0" max="100" value="50" step="0.1">
+  <div class="value-display" id="sliderValue">0</div>
+  <div>
+    <label>Show in:</label>
+    <select id="showIn">
+      <option value="m">m</option>
+      <option value="cm" selected>cm</option>
+      <option value="mm">mm</option>
+      <option value="in">in</option>
+      <option value="ft">ft</option>
+      <option value="ft-in">ft + in</option>
+    </select>
+  </div>
+  <!-- editable bottom value -->
+  <input type="text" id="bottomValue" class="value-display">
+</div>
+
+<script>
+const slider = document.getElementById('slider');
+const startInput = document.getElementById('startValue');
+const endInput = document.getElementById('endValue');
+const sharedUnit = document.getElementById('sharedUnit');
+const showIn = document.getElementById('showIn');
+const sliderValueDisplay = document.getElementById('sliderValue');
+const bottomValueInput = document.getElementById('bottomValue');
+
+function toMeters(value, unit) {
+  switch (unit) {
+    case 'm': return value;
+    case 'cm': return value / 100;
+    case 'mm': return value / 1000;
+    case 'in': return value * 0.0254;
+    case 'ft': return value * 0.3048;
+    case 'ft-in': return value * 0.0254;
+    default: return value;
+  }
+}
+
+function fromMeters(value, unit) {
+  switch (unit) {
+    case 'm': return value;
+    case 'cm': return value * 100;
+    case 'mm': return value * 1000;
+    case 'in': return value / 0.0254;
+    case 'ft': return value / 0.3048;
+    case 'ft-in': return value / 0.0254;
+    default: return value;
+  }
+}
+
+function formatFtInFromMeters(meters) {
+  const totalInches = meters / 0.0254;
+  const ft = Math.floor(totalInches / 12);
+  const inches = (totalInches % 12).toFixed(3);
+  return `${ft} ft ${inches} in`;
+}
+
+function formatValue(val, unit, baseUnit) {
+  if (unit === 'ft-in') return formatFtInFromMeters(toMeters(val, baseUnit));
+  if (unit === 'in') return fromMeters(toMeters(val, baseUnit), 'in').toFixed(3);
+  // For metric units
+  return fromMeters(toMeters(val, baseUnit), unit).toFixed(1);
+}
+
+// Update bottom value from slider
+function updateSliderAndBottom() {
+  const startVal = parseFloat(startInput.value) || 0;
+  const endVal = parseFloat(endInput.value) || 0;
+  const baseUnit = sharedUnit.value;
+  const sliderPos = slider.value / 100;
+  const val = startVal + (endVal - startVal) * sliderPos;
+
+  // Top slider label numeric only
+  sliderValueDisplay.textContent = val.toFixed(1) + ' ' + baseUnit;
+
+  // Bottom value
+  if (showIn.value === 'ft-in') bottomValueInput.value = formatFtInFromMeters(toMeters(val, baseUnit));
+  else bottomValueInput.value = formatValue(val, showIn.value, baseUnit);
+}
+
+// Update slider when bottom value changes
+function updateSliderFromBottom() {
+  const startVal = parseFloat(startInput.value) || 0;
+  const endVal = parseFloat(endInput.value) || 0;
+  const baseUnit = sharedUnit.value;
+  let val = 0;
+
+  if (showIn.value === 'ft-in') {
+    const match = bottomValueInput.value.match(/(\d+)\s*ft\s*([\d.]+)\s*in/);
+    if (match) val = parseFloat(match[1])*0.3048 + parseFloat(match[2])*0.0254;
+    else val = 0;
+  } else {
+    val = parseFloat(bottomValueInput.value) || 0;
+    val = toMeters(val, showIn.value);
+  }
+
+  let valSlider = val;
+  if (baseUnit !== 'm') valSlider = fromMeters(val, baseUnit);
+
+  const sliderPercent = ((valSlider - startVal)/(endVal - startVal))*100;
+  slider.value = Math.min(100, Math.max(0, sliderPercent));
+
+  updateSliderAndBottom();
+}
+
+// Event listeners
+slider.addEventListener('input', updateSliderAndBottom);
+startInput.addEventListener('input', updateSliderAndBottom);
+endInput.addEventListener('input', updateSliderAndBottom);
+sharedUnit.addEventListener('change', updateSliderAndBottom);
+showIn.addEventListener('change', updateSliderAndBottom);
+bottomValueInput.addEventListener('input', updateSliderFromBottom);
+
+// Initial update
+updateSliderAndBottom();
+</script>
+</body>
+</html>
